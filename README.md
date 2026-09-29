@@ -1,13 +1,6 @@
 # Aircraft 3DOF Flight Simulation
 
 [![CI](https://github.com/hunkarsuci/aircraft-3dof-flight-simulation/actions/workflows/ci.yml/badge.svg)](https://github.com/hunkarsuci/aircraft-3dof-flight-simulation/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-%3E%3D3.8-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
-![NumPy](https://img.shields.io/badge/NumPy-required-4dabcf)
-![SciPy](https://img.shields.io/badge/SciPy-required-8caae6)
-![Matplotlib](https://img.shields.io/badge/Matplotlib-required-11557c)
-![pandas](https://img.shields.io/badge/pandas-required-150458)
-![pytest](https://img.shields.io/badge/tests-pytest-0a9edc)
 
 Python simulation suite for educational 3-degree-of-freedom (3DOF) point-mass aircraft dynamics. The project includes atmosphere, aerodynamics, propulsion, closed-loop guidance, numerical integration, and four runnable mission scenarios that generate analysis plots.
 
@@ -109,7 +102,8 @@ Create and activate a virtual environment, then install the dependencies.
 ### Windows PowerShell
 
 ```powershell
-cd C:\Users\hunka\Aircraft-3dof
+git clone https://github.com/hunkarsuci/aircraft-3dof-flight-simulation.git
+cd aircraft-3dof-flight-simulation
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
@@ -120,18 +114,13 @@ python -m pip install -e .
 ### macOS / Linux
 
 ```bash
-cd Aircraft-3dof
+git clone https://github.com/hunkarsuci/aircraft-3dof-flight-simulation.git
+cd aircraft-3dof-flight-simulation
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python -m pip install -e .
-```
-
-If you use Anaconda and see a `PIL._imaging` or Matplotlib DLL error, your base environment likely has a broken Pillow/Matplotlib install. The quickest fix is to use a clean virtual environment. You can also repair the Conda environment with:
-
-```powershell
-conda install --force-reinstall pillow matplotlib
 ```
 
 ## Running Tests
@@ -140,15 +129,9 @@ conda install --force-reinstall pillow matplotlib
 python -m pytest -q
 ```
 
-Expected result:
-
-```text
-12 passed
-```
-
 ## Continuous Integration
 
-GitHub Actions runs the test suite automatically on every push and pull request to `main`. The CI matrix installs the package on multiple Python versions, uses the same dependency path documented above, sets Matplotlib to the non-interactive `Agg` backend, and runs:
+GitHub Actions runs the test suite automatically on every push and pull request to `main`. The workflow installs the package, uses a non-interactive Matplotlib backend, and runs:
 
 ```bash
 pytest -q
@@ -186,12 +169,6 @@ Each simulation has a system architecture diagram and a lightweight trajectory a
 | B: Boeing 737 cruise | <img src="docs/architecture/scenario_b_airliner_cruise_architecture.svg" alt="Scenario B airliner cruise system architecture" width="360"> | <img src="docs/animations/scenario_b_airliner_cruise_animation.svg" alt="Animated Scenario B cruise trajectory" width="360"> |
 | C: F-16 coordinated turn | <img src="docs/architecture/scenario_c_coordinated_turn_architecture.svg" alt="Scenario C coordinated turn system architecture" width="360"> | <img src="docs/animations/scenario_c_coordinated_turn_animation.svg" alt="Animated Scenario C coordinated turn trajectory" width="360"> |
 | D: Learjet waypoint mission | <img src="docs/architecture/scenario_d_waypoint_guidance_architecture.svg" alt="Scenario D waypoint guidance system architecture" width="360"> | <img src="docs/animations/scenario_d_waypoint_guidance_animation.svg" alt="Animated Scenario D waypoint guidance trajectory" width="360"> |
-
-On Windows, if `python` points to the wrong interpreter, run with the full path to the interpreter that has the dependencies installed:
-
-```powershell
-C:\Users\hunka\AppData\Local\Programs\Python\Python313\python.exe run_scenario_a.py
-```
 
 ## Scenario Notes
 
@@ -314,7 +291,10 @@ animate_trajectory(df, save_path="plots/learjet_trajectory.gif", writer="pillow"
 print(df.tail())
 ```
 
-## Limitations
+## Validation and limitations
+
+The tests exercise components and scenario execution. The four plots let a reviewer inspect trajectories and control response; they are simulation outputs, not comparisons against measured flight data. The preset aircraft numbers are illustrative and do not establish fidelity to the named airframes.
+
 
 - Flat-Earth, point-mass model only; no attitude dynamics or rotational equations
 - Simplified aerodynamic and propulsion maps
