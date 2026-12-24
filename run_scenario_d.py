@@ -53,6 +53,14 @@ def main():
         step_size=0.2
     )
 
+    if not df_mission.empty:
+        final = df_mission.iloc[-1]
+        goal = waypoints[-1]
+        horizontal_error = np.hypot(final["x"] - goal["x"], final["y"] - goal["y"])
+        print(f"Final logged horizontal error: {horizontal_error:.1f} m")
+        print(f"Final logged altitude error: {abs(final['altitude'] - goal['h']):.1f} m")
+    print(f"Mission stop reason: {df_mission.attrs.get('stop_reason', 'unknown')}")
+
     # 4. Generate 3D trajectory visualization plots & path analysis
     print("\nPlotting flight plan trajectory profiles and cross track error charts...")
     fig = plt.figure(figsize=(15, 11))
