@@ -28,3 +28,17 @@ def test_end_to_end_sim_step():
     assert df['altitude'].iloc[-1] == pytest.approx(10000.0, abs=15.0)
     # Mass should decrease indicating fuel burn
     assert df['mass'].iloc[-1] < 6000.0
+
+
+def test_waypoint_altitude_and_termination():
+    sim = FlightSimulator(aircraft=get_aircraft_presets()["learjet"], autopilot=Autopilot())
+    state = np.array([0., 0., 10000., 200., 0., 0., 6000.])
+    target = [{"x": 0., "y": 0., "h": 9000.}]
+    horizontal = sim.run_waypoint_mission(target, state, 200., max_time=1.)
+    assert horizontal.attrs["stop_reason"] == "completed"
+    spatial = sim.run_waypoint_mission(target, state, 200., altitude_tolerance=50., max_time=1.)
+    assert spatial.attrs["stop_reason"] == "timeout"
+    assert len(spatial) > 0
+    assert sim.run_waypoint_mission([], state, 200.).attrs["stop_reason"] == "empty_mission"
+    state[2] = 0
+    assert sim.run_waypoint_mission(target, state, 200.).attrs["stop_reason"] == "ground_contact"

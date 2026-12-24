@@ -109,13 +109,22 @@ class FlightSimulator:
         ]
 
     def run_waypoint_mission(self, waypoints: list, initial_state: np.ndarray,
-                             v_cmd: float, step_size: float = 0.1) -> pd.DataFrame:
+                             v_cmd: float, step_size: float = 0.1, *,
+                             altitude_tolerance: float | None = None,
+                             max_time: float = 2000.0) -> pd.DataFrame:
         """
         Executes a 3D spatial trajectory path tracking guidance simulation, transitioning
         dynamic waypoints sequentially when entering custom target radius boxes.
 
         waypoints (list): list of dict milestones like [{'x': 100, 'y': 200, 'h': 500}, ...]
+        altitude_tolerance: optional arrival altitude error in metres. None means horizontal passage.
+        The returned DataFrame has stop_reason in attrs.
         """
+        if not np.isfinite(step_size) or step_size <= 0 or not np.isfinite(max_time) or max_time <= 0:
+            raise ValueError("step_size and max_time must be finite and positive")
+        if altitude_tolerance is not None and (not np.isfinite(altitude_tolerance) or altitude_tolerance < 0):
+            raise ValueError("altitude_tolerance must be finite and nonnegative")
+        # None preserves historical horizontal waypoint passage.
         self.ap.reset()
         history = []
         current_state = np.array(initial_state, dtype=float)
@@ -124,17 +133,18 @@ class FlightSimulator:
         target_radius = 250.0 # [m] switch distance bounding box
 
         # Loop flight simulation steps
-        max_t = 2000.0 # Safety timeout limit
+        max_t = max_time
+        stop_reason = "empty_mission" if not waypoints else "timeout"
 
         while t < max_t:
             if wp_idx >= len(waypoints):
-                # Completed all guidance milestones
                 break
 
             x, y, h, V, gamma, chi, m = current_state
 
             # Ground safety collision catch
             if h <= 0.0:
+                stop_reason = "ground_contact"
                 current_state[2] = 0.0
                 history.append(self._create_log_entry(t, current_state, 0.0, 0.0, 0.0))
                 break
@@ -145,16 +155,20 @@ class FlightSimulator:
 
             # Compute horizontal distance error bounds
             dist_to_wp = np.sqrt((tx - x)**2 + (ty - y)**2)
-            if dist_to_wp < target_radius:
+            if dist_to_wp < target_radius and (altitude_tolerance is None or abs(th - h) <= altitude_tolerance):
                 # Transition to next target
                 wp_idx += 1
                 if wp_idx >= len(waypoints):
+                    stop_reason = "completed"
+                    history.append(self._create_log_entry(t, current_state, 0.0, 0.0, 0.0))
                     break
                 target_wp = waypoints[wp_idx]
                 tx, ty, th = target_wp['x'], target_wp['y'], target_wp['h']
 
             # Target course heading steering: chi is measured clockwise from North.
             chi_cmd = np.arctan2(tx - x, ty - y)
+
+            step = min(step_size, max_t - t)
 
             # Sample controls tracking targets
             throttle, cl_cmd, bank_cmd = self.ap.compute_controls(
@@ -164,7 +178,7 @@ class FlightSimulator:
                 v_cmd=v_cmd,
                 h_cmd=th,
                 chi_cmd=chi_cmd,
-                dt=step_size
+                dt=step
             )
 
             # Integrate step adapter
@@ -180,7 +194,7 @@ class FlightSimulator:
 
             sol = solve_ivp(
                 fun=ode_adapter,
-                t_span=(t, t + step_size),
+                t_span=(t, t + step),
                 y0=current_state,
                 method='RK45'
             )
@@ -190,8 +204,10 @@ class FlightSimulator:
 
             # Transition state
             current_state = sol.y[:, -1]
-            t += step_size
+            t += step
 
         dfCols = ['time', 'x', 'y', 'altitude', 'velocity', 'gamma', 'chi', 'mass',
                   'throttle', 'CL', 'bank_angle', 'mach', 'g_load', 'fuel_burn_rate']
-        return pd.DataFrame(history, columns=dfCols)
+        result = pd.DataFrame(history, columns=dfCols)
+        result.attrs["stop_reason"] = stop_reason
+        return result
